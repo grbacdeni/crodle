@@ -1,0 +1,319 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font-sans);}
+#app{padding:1rem 0;display:flex;flex-direction:column;align-items:center;gap:1rem;}
+h2{font-size:22px;font-weight:500;color:var(--color-text-primary);letter-spacing:4px;}
+#subtitle{font-size:13px;color:var(--color-text-secondary);text-align:center;}
+#board{display:flex;flex-direction:column;gap:6px;margin:0.5rem 0;}
+.row{display:flex;gap:6px;}
+.tile{width:54px;height:54px;border:0.5px solid var(--color-border-secondary);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:500;color:var(--color-text-primary);border-radius:var(--border-radius-md);transition:background 0.2s,color 0.2s,border 0.2s;text-transform:uppercase;}
+.tile.filled{border:1.5px solid var(--color-border-primary);}
+.tile.correct{background:#639922;color:#fff;border-color:#639922;}
+.tile.present{background:#BA7517;color:#fff;border-color:#BA7517;}
+.tile.absent{background:#888780;color:#fff;border-color:#888780;}
+.tile.pop{animation:pop 0.1s ease;}
+.tile.shake{animation:shake 0.4s ease;}
+.tile.flip{animation:flip 0.4s ease forwards;}
+@keyframes pop{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(-90deg)}100%{transform:rotateX(0)}}
+#keyboard{display:flex;flex-direction:column;gap:6px;width:100%;}
+.kb-row{display:flex;gap:5px;justify-content:center;}
+.key{height:54px;min-width:36px;padding:0 8px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);font-size:13px;font-weight:500;color:var(--color-text-primary);background:var(--color-background-secondary);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background 0.2s,color 0.2s;user-select:none;-webkit-user-select:none;}
+.key.wide{min-width:60px;font-size:12px;}
+.key:active{transform:scale(0.95);}
+.key.correct{background:#639922;color:#fff;border-color:#639922;}
+.key.present{background:#BA7517;color:#fff;border-color:#BA7517;}
+.key.absent{background:#444441;color:#fff;border-color:#444441;}
+#msg{height:32px;font-size:14px;font-weight:500;color:var(--color-text-primary);text-align:center;display:flex;align-items:center;justify-content:center;}
+#replay{padding:10px 28px;background:var(--color-background-secondary);border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-lg);font-size:14px;color:var(--color-text-primary);cursor:pointer;display:none;}
+#replay:hover{background:var(--color-background-tertiary);}
+</style>
+<div id="app">
+<h2>CRODLE</h2>
+<div id="subtitle">Pogodi riječ od 5 slova u 6 pokušaja</div>
+<div id="msg"></div>
+<div id="board"></div>
+<div id="keyboard"></div>
+<button id="replay" onclick="init()">Nova igra ↻</button>
+</div>
+<script>
+const WORDS = [
+  "bijeg","biljka","biser","bitka","blago","bljak","bolno","borba","brada","breme",
+  "breza","briga","brlog","brzak","bubac","bunar","burno","cesta","cigla","crven",
+  "cvijet","čador","čajna","čamac","čarap","časka","čežnja","čudan","čuvar","dado",
+  "damar","darmo","daska","deblo","djelo","djeva","dobar","dolaz","dolce","donja",
+  "dover","drama","dreka","drevo","drina","droga","drvar","dubok","dubok","ducat",
+  "dukat","duplo","duvan","dužan","đubre","đurđa","ekran","etapa","farma","fasad",
+  "fazan","ferma","festa","firma","fitil","flota","forma","forum","fraza","gajba",
+  "galeb","garaž","gazda","gesta","gibak","gizdav","glava","glina","globa","gmaza",
+  "godba","golog","gorka","gospa","gotov","graja","grana","grbav","greda","gripa",
+  "grmlj","groba","gruda","grunt","gubav","gubar","guber","guska","gusto","halva",
+  "harfa","hirij","hitac","hlače","hladan","hlapi","honda","hotel","hrana","hrast",
+  "hrbet","hrkač","hrpak","hrvač","hrvaška","hrzag","hvala","igram","ihram","imati",
+  "irade","jagma","jahač","janje","jasle","javor","jazik","jedna","jelen","jezik",
+  "jokić","junak","jutro","kabel","kadif","kajak","kalem","kalup","kanal","kapak",
+  "kaput","karma","karta","kazna","kilim","kišan","kišov","kitica","klasa","klima",
+  "klupa","kneza","kobra","kodek","kojom","kolos","komet","komik","konak","konac",
+  "korpa","kosac","kotač","kotor","kovač","krava","kreda","kresa","krivo","krmar",
+  "krpan","kruna","kruha","kukac","kukla","kuluk","kumar","kutac","kuvar","ladica",
+  "lahor","lakša","lampa","lančić","lasta","lavac","leglo","lijek","lijep","lijes",
+  "limun","livan","livac","lobod","logika","loman","lonac","lonče","lopov","lovor",
+  "lučka","lutka","mačak","magla","mahom","majka","makar","malen","malko","mamak",
+  "manji","marak","marka","masat","mazač","mazur","mečka","mehur","metla","mijat",
+  "miraz","mirno","mlada","mlaka","mnogi","mokar","molia","molim","molba","momak",
+  "morak","mramor","mrena","mrlja","munja","muška","muzej","nadir","nalog","namaz",
+  "narod","nasad","nauke","neboj","nebro","nečeg","negde","neman","nevol","nizak",
+  "njiva","nogom","norma","nosač","noter","novac","nožar","obilaz","obred","ocean",
+  "ogled","ojača","okolo","okrug","okvir","oleće","oljuš","omara","omjer","onamo",
+  "opaki","opera","oprez","orada","oraha","ormar","oruđe","oseka","osmeh","osoba",
+  "oštar","otpad","ovdje","padeš","pajac","paklić","palac","palma","pamuk","papir",
+  "para","patak","pecać","pećina","pejzaž","perač","perun","pesak","pismo","pisac",
+  "pitak","pitom","pjena","plavo","pleme","plima","pliva","ploca","plugar","pluta",
+  "pobeg","polje","polka","pomet","ponor","ponud","porat","porod","porta","posao",
+  "potkova","pramac","prase","pravo","prečac","pređa","prekor","prelet","prelo",
+  "prelo","prena","proba","promet","prosta","prozan","ptica","puder","pumpa","punak",
+  "pupak","pustak","racija","radni","rakun","ratac","razbo","razum","rebro","rečen",
+  "redar","redom","regal","rekao","reljef","resava","rijeka","rilar","rilov","rilov",
+  "rival","robac","rodna","romar","rondo","ronom","ronov","rosa","rujan","rumen",
+  "sabah","sablj","sadac","sahat","sajam","sajma","salač","salon","samar","sanak",
+  "sanduk","sapun","sarač","saten","savak","sbijeg","sedam","senat","servis","sitan",
+  "sjajan","sjena","skela","skica","sklop","skuta","slava","slika","slina","slivo",
+  "smola","snaga","sočan","sokol","solun","sonak","sopot","sosac","splet","split",
+  "spray","srcem","srebr","sreda","sremac","sskov","staje","stala","staza","stela",
+  "stena","stila","stoka","stoni","stopa","strip","strok","struk","studenac","sufle",
+  "sunce","sunak","supak","suton","svila","svrat","šakal","šaran","šator","šeika",
+  "šerpe","šetak","škart","škola","šklop","šofer","špilja","štepa","šuma","šunka",
+  "tabla","taksa","talas","taloga","tamam","taman","tanak","tarif","tavan","tazbina",
+  "tegla","tenak","teret","termin","terta","testa","tetak","tirač","tiran","tijek",
+  "tinta","titan","tklač","tkivo","tokar","toliko","tomić","topić","torak","trava",
+  "trema","trošak","truba","truno","tuđin","tumor","tunel","turbo","turci","tutač",
+  "ugled","umjet","uputa","uredan","ustav","uzrak","vagan","varka","vatrc","vatreni",
+  "vazduh","vedro","velebit","vepar","veria","vezan","vidik","vihor","vilan","vilin",
+  "visak","vlast","vodič","vojka","vojnik","volek","vrela","vreva","vrpca","vrsta",
+  "vučak","vuglo","zakat","zakup","zamak","zanos","zaraza","zatvor","zavet","zdela",
+  "zelena","zemlja","zenon","zidač","zidina","zimak","zjalo","zloba","zmija","zobač",
+  "zorak","zoran","zubar","zubok","žabac","žarač","žedan","žeton","žlica","žuban",
+  "žurim","žutac","bajka","bakar","bakra","balav","balav","balun","banka","barem",
+  "barut","basen","batan","baton","batog","batom","behar","bežac","bijak","bijat",
+  "bijeg","bijel","bijes","bijuk","biker","biser","bitno","bival","blago","blato",
+  "blatit","bleda","bljuz","bluda","blues","bobak","bočac","bojim","bojno","bolje",
+  "bolno","boran","borat","bosan","bosan","bosom","bosna","brada","breka","brena",
+  "breza","briga","brlog","broji","bruka","bruto","bubac","bubac","bubac","bunar",
+  "bunar","burek","burun","čizma","čokan","čojom","čovek","darmo","darom","datum",
+  "davan","debat","dekan","delta","demon","depot","derbi","deset","desno","ديون",
+  "divan","dizel","djeca","djelo","djeva","djevac","dobar","dolac","dolce","dolge",
+  "dolje","domet","donos","doseg","dotok","dover","draga","drago","drška","dušak",
+  "egzam","ekipa","emajl","fanat","fanac","farat","farsa","fatal","fazom","femin",
+  "fikac","fitak","fjord","flota","folir","forsa","fraka","gajbi","galas","galop",
+  "gamin","garač","gavot","geler","gibak","girant","glava","gleda","gnezdo","gobić",
+  "gonič","graja","granit","grasp","greda","grima","grlobar","gulja","gustoća",
+  "halka","harač","harfa","havaj","haval","heroj","hilac","hitno","hlapa","hlapi",
+  "hodač","homac","hrast","hrkač","hrpak","hvali","igala","ikona","ilegal","imago",
+  "impas","imper","input","ispad","istok","jahan","jahač","jedan","jelen","jemac",
+  "jesenji","juhac","junak","kabao","kajak","kajmak","kalup","kamin","kanal","kapić",
+  "karst","kasab","katar","katran","kavez","kazak","kisel","klačit","klasa","klika",
+  "klipa","kliše","klobuk","klokan","knežić","knežin","kobac","konja","kopač","kopao",
+  "kopje","korzo","kotar","kotao","kozar","kraski","krčag","kredit","krema","kresivo",
+  "krilo","križ","krkač","krmač","kroat","krpelj","krtica","kucač","kukuruz","kuluk",
+  "kupec","kupina","kurjak","kutnja","labud","lakaz","lakmus","lampa","laser","lavab",
+  "lebdeti","lector","ledenica","leglo","leksik","letač","libela","lijena","likovanje",
+  "limač","linčaj","listat","logor","lokot","loman","lonac","lopov","lovac","lovit",
+  "lučak","lutač","mačetar","magnet","mahao","mahun","makro","malen","marama","marač",
+  "marač","masal","masat","matac","matan","matin","mazač","mazut","međak","mekan",
+  "melja","metal","metar","metod","mezin","mlad","mlijet","mlinar","mlohav","mnogo",
+  "močar","mokar","molak","molba","molim","molom","morat","motač","motor","mreza",
+  "mrkoj","mrkva","mrtvac","mudrac","muljač","munja","naboj","nagon","nakan","nakot",
+  "naliv","nalog","nanos","narod","nasad","nauka","nebor","nedaj","nered","nesit",
+  "neven","nevid","nečist","nežan","nikal","nixie","nokat","nokar","nokta","norma",
+  "nožar","nunja","obalj","obred","ocean","odbor","odred","oglas","ojača","oklet",
+  "okvir","olean","omač","omama","omare","omber","opada","opaž","opeka","oprez",
+  "oraha","orana","orbis","orkan","ornat","osoba","oštar","ostav","otpad","ovakav",
+  "oznak","padež","pakal","pakao","paket","palan","palma","pamuk","pančić","panika",
+  "papak","papir","parak","pasaž","pasos","patka","patnos","pevač","pičut","pirak",
+  "pirat","pisač","pisak","placat","plamen","planet","plava","pletar","pliva","plovak",
+  "plugar","poder","podvig","pojam","pokaj","polka","polom","ponor","porat","porod",
+  "porta","posao","poštar","praln","pramen","preci","prekat","prelet","prelo","premet",
+  "probitak","prodah","promet","prosta","prsten","prtljag","ptica","punom","pupak",
+  "puškar","račun","radac","radat","radni","rakat","raket","ranac","razum","rebro",
+  "regat","remis","ribar","rijeka","ritar","rival","robot","rodar","rodna","romar",
+  "ronak","ronac","rosar","rudač","rudak","rumen","sadač","sagač","sahat","sajam",
+  "salač","salon","samar","sanak","sarač","saten","savak","sedam","senat","sitan",
+  "sjajan","skela","skica","sklop","skuta","slava","slika","slivo","smola","smrač",
+  "snaga","snopa","sočan","sokol","solun","sonak","sopot","sosac","splet","split",
+  "srpanj","staje","staza","stena","stoka","stoni","stopa","strip","struk","sufle",
+  "sunce","sunak","supak","suton","svila","svrat"
+].filter(w=>w.length===5);
+
+const VALID = new Set(WORDS);
+const ROWS=6,COLS=5;
+let secret,board,current,gameOver,keyMap;
+
+function pick(){return WORDS[Math.floor(Math.random()*WORDS.length)];}
+
+function init(){
+  secret=pick().toUpperCase();
+  board=Array.from({length:ROWS},()=>Array(COLS).fill(""));
+  current={row:0,col:0};
+  gameOver=false;
+  keyMap={};
+  document.getElementById("msg").textContent="";
+  document.getElementById("replay").style.display="none";
+  renderBoard();
+  renderKeyboard();
+}
+
+function renderBoard(){
+  const el=document.getElementById("board");
+  el.innerHTML="";
+  for(let r=0;r<ROWS;r++){
+    const row=document.createElement("div");
+    row.className="row";
+    row.id="row-"+r;
+    for(let c=0;c<COLS;c++){
+      const tile=document.createElement("div");
+      tile.className="tile";
+      tile.id=`t-${r}-${c}`;
+      row.appendChild(tile);
+    }
+    el.appendChild(row);
+  }
+}
+
+function renderKeyboard(){
+  const kb=document.getElementById("keyboard");
+  kb.innerHTML="";
+  const rows=[
+    ["Q","W","E","R","T","Y","U","I","O","P"],
+    ["A","S","D","F","G","H","J","K","L"],
+    ["ENTER","Z","X","C","V","B","N","M","⌫"]
+  ];
+  rows.forEach(keys=>{
+    const row=document.createElement("div");
+    row.className="kb-row";
+    keys.forEach(k=>{
+      const btn=document.createElement("div");
+      btn.className="key"+(k.length>1?" wide":"");
+      btn.textContent=k;
+      btn.id="key-"+k;
+      btn.addEventListener("click",()=>handleKey(k));
+      row.appendChild(btn);
+    });
+    kb.appendChild(row);
+  });
+}
+
+function handleKey(k){
+  if(gameOver)return;
+  if(k==="ENTER"){submit();return;}
+  if(k==="⌫"||k==="BACKSPACE"){del();return;}
+  if(/^[A-ZČĆŠĐŽa-zčćšđž]$/.test(k)){add(k.toUpperCase());return;}
+}
+
+function add(ch){
+  if(current.col>=COLS)return;
+  board[current.row][current.col]=ch;
+  const tile=document.getElementById(`t-${current.row}-${current.col}`);
+  tile.textContent=ch;
+  tile.className="tile filled";
+  tile.classList.add("pop");
+  setTimeout(()=>tile.classList.remove("pop"),100);
+  current.col++;
+}
+
+function del(){
+  if(current.col<=0)return;
+  current.col--;
+  board[current.row][current.col]="";
+  const tile=document.getElementById(`t-${current.row}-${current.col}`);
+  tile.textContent="";
+  tile.className="tile";
+}
+
+function submit(){
+  if(current.col<COLS){showMsg("Nedovoljno slova!");shakeRow();return;}
+  const guess=board[current.row].join("");
+  if(!VALID.has(guess.toLowerCase())){showMsg("Nepoznata riječ!");shakeRow();return;}
+  
+  const result=evaluate(guess);
+  animateRow(current.row,result,()=>{
+    updateKeys(guess,result);
+    if(result.every(r=>r==="correct")){
+      showMsg("Bravo! 🎉");gameOver=true;
+      setTimeout(()=>document.getElementById("replay").style.display="block",600);
+    } else if(current.row>=ROWS-1){
+      showMsg(secret);gameOver=true;
+      setTimeout(()=>document.getElementById("replay").style.display="block",600);
+    }
+  });
+  current.row++;
+  current.col=0;
+}
+
+function evaluate(guess){
+  const result=Array(COLS).fill("absent");
+  const sArr=secret.split("");
+  const gArr=guess.split("");
+  const used=Array(COLS).fill(false);
+  
+  gArr.forEach((ch,i)=>{if(ch===sArr[i]){result[i]="correct";used[i]=true;}});
+  gArr.forEach((ch,i)=>{
+    if(result[i]==="correct")return;
+    const j=sArr.findIndex((s,idx)=>s===ch&&!used[idx]&&result[idx]!=="correct");
+    if(j!==-1){result[i]="present";used[j]=true;}
+  });
+  return result;
+}
+
+function animateRow(row,result,cb){
+  for(let c=0;c<COLS;c++){
+    const tile=document.getElementById(`t-${row}-${c}`);
+    setTimeout(()=>{
+      tile.style.animation="none";
+      tile.offsetHeight;
+      tile.style.animation="flip 0.4s ease forwards";
+      setTimeout(()=>{
+        tile.className="tile "+result[c];
+      },200);
+    },c*100);
+  }
+  setTimeout(cb,COLS*100+400);
+}
+
+function shakeRow(){
+  const row=document.getElementById("row-"+current.row);
+  row.style.animation="none";row.offsetHeight;
+  row.style.animation="shake 0.4s ease";
+  setTimeout(()=>row.style.animation="",400);
+}
+
+function updateKeys(guess,result){
+  const priority={correct:3,present:2,absent:1};
+  for(let i=0;i<COLS;i++){
+    const ch=guess[i];
+    const key=document.getElementById("key-"+ch);
+    if(!key)continue;
+    const cur=keyMap[ch]||"";
+    if((priority[result[i]]||0)>(priority[cur]||0)){
+      keyMap[ch]=result[i];
+      key.className="key"+(ch.length>1?" wide":"")+" "+result[i];
+    }
+  }
+}
+
+function showMsg(txt){
+  const el=document.getElementById("msg");
+  el.textContent=txt;
+  if(txt&&txt!==secret){setTimeout(()=>{if(el.textContent===txt)el.textContent="";},1500);}
+}
+
+document.addEventListener("keydown",e=>{
+  const k=e.key.toUpperCase();
+  if(k==="ENTER")handleKey("ENTER");
+  else if(k==="BACKSPACE")handleKey("BACKSPACE");
+  else if(/^[A-ZČĆŠĐŽ]$/.test(k))handleKey(k);
+});
+
+init();
+</script>
